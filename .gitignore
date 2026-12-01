@@ -7,7 +7,9 @@ logs/*.log
 *.png
 *.jpg
 
-# Configuración del editor
+# Configuración del editor y secretos locales
 .vscode/
+.streamlit/secrets.toml
 
 bitacora*.json
+data/bitacora_web_*.json

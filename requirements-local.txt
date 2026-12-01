@@ -1,0 +1,11 @@
+# Dependencias completas para ejecutar la API REST (Flask), modelos NLP/CNN y notebooks en local
+-r requirements.txt
+flask>=3.0.0
+flask-cors>=4.0.0
+nltk>=3.8.1
+scikit-learn>=1.3.0
+joblib>=1.3.0
+tensorflow>=2.15.0
+pillow>=10.0.0
+matplotlib>=3.7.0
+seaborn>=0.13.0

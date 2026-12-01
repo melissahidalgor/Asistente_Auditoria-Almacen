@@ -7,6 +7,7 @@ Permite inspeccionar fotografías de cajas en recepción de almacén y determina
 si el empaque se encuentra intacto ('caja_intacta') o dañado ('caja_danada').
 """
 
+import io
 import json
 import os
 from pathlib import Path
@@ -82,32 +83,17 @@ class VisionPackageClassifier:
         """Retorna el nombre de la arquitectura ganadora."""
         return str(self._metadata.get("modelo_ganador", "CNN Transfer Learning"))
 
-    def clasificar_imagen(self, ruta_imagen: str) -> dict[str, Any]:
-        """
-        Analiza una imagen de empaque y retorna el diagnóstico estructurado:
-          - etiqueta: 'caja_danada' o 'caja_intacta'
-          - intencion_equivalente: 'reportar_dano_empaque' o 'confirmar_empaque_intacto'
-          - es_danada: bool
-          - confianza: float (0.0 a 1.0)
-          - modelo: nombre del modelo CNN
-          - ruta_imagen: ruta normalizada
-        """
-        ruta = Path(ruta_imagen.strip().strip("\"'"))
-        if not ruta.exists() or not ruta.is_file():
-            raise FileNotFoundError(
-                f"No se encontró el archivo de imagen en la ruta: '{ruta}'"
-            )
-
+    def _clasificar_imagen_pil(self, img: Image.Image, fuente: str) -> dict[str, Any]:
+        """Ejecuta el preprocesamiento (224x224 RGB) y la inferencia CNN sobre una imagen PIL."""
         self._asegurar_modelo()
 
         ancho, alto = self._metadata.get("img_size", [224, 224])
         try:
-            with Image.open(ruta) as img:
-                img_rgb = img.convert("RGB").resize((ancho, alto))
-                tensor = np.array(img_rgb, dtype="float32")[None, ...]
+            img_rgb = img.convert("RGB").resize((ancho, alto))
+            tensor = np.array(img_rgb, dtype="float32")[None, ...]
         except Exception as e:
             raise VisionClassifierError(
-                f"El archivo '{ruta}' no es una imagen válida o está corrupto: {e}"
+                f"No fue posible preprocesar la imagen '{fuente}': {e}"
             ) from e
 
         prob_clase_1 = float(self._model.predict(tensor, verbose=0)[0][0])
@@ -127,5 +113,50 @@ class VisionPackageClassifier:
             "confianza": confianza,
             "probabilidad_raw": prob_clase_1,
             "modelo": self.nombre_modelo,
-            "ruta_imagen": str(ruta)
+            "ruta_imagen": fuente
         }
+
+    def clasificar_imagen(self, ruta_imagen: str) -> dict[str, Any]:
+        """
+        Analiza una imagen de empaque desde disco y retorna el diagnóstico estructurado:
+          - etiqueta: 'caja_danada' o 'caja_intacta'
+          - intencion_equivalente: 'reportar_dano_empaque' o 'confirmar_empaque_intacto'
+          - es_danada: bool
+          - confianza: float (0.0 a 1.0)
+          - modelo: nombre del modelo CNN
+          - ruta_imagen: ruta normalizada
+        """
+        ruta = Path(ruta_imagen.strip().strip("\"'"))
+        if not ruta.exists() or not ruta.is_file():
+            raise FileNotFoundError(
+                f"No se encontró el archivo de imagen en la ruta: '{ruta}'"
+            )
+
+        try:
+            with Image.open(ruta) as img:
+                return self._clasificar_imagen_pil(img, fuente=str(ruta))
+        except VisionClassifierError:
+            raise
+        except Exception as e:
+            raise VisionClassifierError(
+                f"El archivo '{ruta}' no es una imagen válida o está corrupto: {e}"
+            ) from e
+
+    def clasificar_bytes(self, contenido: bytes, nombre_archivo: str = "imagen_subida.jpg") -> dict[str, Any]:
+        """
+        Analiza una imagen recibida en memoria (bytes), ideal para cargas desde
+        la API REST (Flask) y la interfaz web (Streamlit).
+        """
+        if not contenido:
+            raise VisionClassifierError("El contenido de la imagen está vacío.")
+
+        try:
+            with Image.open(io.BytesIO(contenido)) as img:
+                img.load()
+                return self._clasificar_imagen_pil(img, fuente=nombre_archivo)
+        except VisionClassifierError:
+            raise
+        except Exception as e:
+            raise VisionClassifierError(
+                f"El archivo '{nombre_archivo}' no es una imagen válida o está corrupto: {e}"
+            ) from e
