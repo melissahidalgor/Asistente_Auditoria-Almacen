@@ -8,7 +8,6 @@ en formato DataFrame de pandas, además de exportar la bitácora transaccional.
 """
 
 import sys
-import os
 import json
 from pathlib import Path
 from typing import Optional

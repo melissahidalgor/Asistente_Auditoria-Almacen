@@ -33,20 +33,10 @@ class AuditoriaSession:
         """Verifica si tanto el lote como el andén han sido registrados."""
         return bool(self.lote and self.anden is not None)
 
-    def iniciar_inspeccion(self, lote: Optional[str] = None, anden: Optional[int] = None) -> None:
-        """Inicializa una auditoría activa con marca de tiempo ISO."""
-        self.en_progreso = True
-        self.fecha_registro = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        self.actualizar_identificadores(lote=lote, anden=anden)
-        self.registrar_evento(
-            mensaje="Inicio de auditoría",
-            intencion="iniciar_auditoria",
-            evento="inicio_auditoria",
-            detalle=f"Lote: {self.lote}, Andén: {self.anden}"
-        )
-
     def actualizar_identificadores(self, lote: Optional[str] = None, anden: Optional[int] = None) -> None:
-        """Actualiza lote y andén validando formatos."""
+        """Actualiza lote y andén validando formatos y registra fecha de inicio."""
+        if (lote or anden is not None) and self.fecha_registro is None:
+            self.fecha_registro = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         if lote:
             self.lote = str(lote).strip().upper()
         if anden is not None:
@@ -64,25 +54,15 @@ class AuditoriaSession:
         self.dictamen = "RECHAZADO_CUARENTENA" if es_danado else "APROBADO_LIBERADO"
         return self.dictamen
 
-    def registrar_evento(
-        self,
-        mensaje: str,
-        intencion: str,
-        evento: Optional[str] = None,
-        detalle: Optional[str] = None
-    ) -> None:
-        """Guarda un registro en la bitácora transaccional para trazabilidad."""
+    def registrar_evento(self, detalle: Optional[str] = None) -> None:
+        """Guarda el registro final de una auditoría cerrada en la bitácora."""
         registro = {
-            "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "fecha": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
             "responsable": self.responsable,
-            "mensaje": mensaje,
-            "intencion": intencion,
-            "evento": evento,
-            "detalle": detalle,
             "lote": self.lote,
             "anden": self.anden,
             "dictamen": self.dictamen,
-            "en_progreso": self.en_progreso
+            "detalle": detalle
         }
         self.bitacora.append(registro)
 

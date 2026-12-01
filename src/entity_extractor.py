@@ -7,7 +7,7 @@ Soporta captura en un solo turno o por turnos separados (slot-filling).
 """
 
 import re
-from typing import Optional, TypedDict, List
+from typing import Optional, TypedDict
 from src.preprocessor import normalizar
 
 
